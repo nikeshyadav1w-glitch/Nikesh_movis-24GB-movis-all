@@ -1,0 +1,174 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account, 24GB cloud storage quota, usage metrics, and language preference.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "Display name of the user." },
+        "email": { "type": "string", "description": "Verified Google account email." },
+        "photoUrl": { "type": "string", "description": "Optional avatar photo URL." },
+        "role": { "type": "string", "enum": ["USER", "ADMIN"], "description": "Account role." },
+        "storageQuotaBytes": { "type": "integer", "description": "Allocated cloud storage quota in bytes (default 24GB = 25769803776)." },
+        "usedStorageBytes": { "type": "integer", "description": "Currently consumed cloud storage in bytes." },
+        "preferredLanguage": { "type": "string", "enum": ["en", "hi"], "description": "Preferred UI language code." },
+        "uploadCount": { "type": "integer", "description": "Total completed uploads by user." },
+        "downloadCount": { "type": "integer", "description": "Total downloads/streams triggered by user." },
+        "suspended": { "type": "boolean", "description": "Whether account uploads are suspended by admin." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "email", "role", "storageQuotaBytes", "usedStorageBytes", "preferredLanguage", "uploadCount", "downloadCount", "suspended", "createdAt", "updatedAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Server-verified admin role grant document keyed by UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID of granted admin." },
+        "email": { "type": "string", "description": "Email of granted admin." },
+        "grantedBy": { "type": "string", "description": "UID of granting admin." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." }
+      },
+      "required": ["userId", "email", "grantedBy", "createdAt"]
+    },
+    "Movie": {
+      "title": "Movie",
+      "description": "Cloud-stored movie metadata, CDN/storage playback URL, sharing link controls, and playback stats.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Uploader Firebase Auth UID." },
+        "ownerName": { "type": "string", "description": "Uploader display name." },
+        "title": { "type": "string", "description": "Movie title." },
+        "description": { "type": "string", "description": "Movie synopsis or notes." },
+        "category": { "type": "string", "description": "Movie category name." },
+        "videoUrl": { "type": "string", "description": "Cloud object storage / CDN HTTPS video stream URL." },
+        "storagePath": { "type": "string", "description": "Cloud bucket object path." },
+        "fileName": { "type": "string", "description": "Original video file name." },
+        "mimeType": { "type": "string", "description": "MIME type such as video/mp4 or video/x-matroska." },
+        "resolutionLabel": { "type": "string", "description": "Video quality label such as 1080p Full HD or 720p HD." },
+        "fileSizeBytes": { "type": "integer", "description": "File size in bytes." },
+        "durationMs": { "type": "integer", "description": "Duration in milliseconds." },
+        "thumbnailUrl": { "type": "string", "description": "Optional poster or thumbnail URL." },
+        "subtitleUrl": { "type": "string", "description": "Optional subtitle SRT/VTT URL." },
+        "subtitleLanguage": { "type": "string", "description": "Optional subtitle language label." },
+        "shareToken": { "type": "string", "description": "Unique sharing token for deep links." },
+        "shareVisibility": { "type": "string", "enum": ["PRIVATE", "PUBLIC", "DISABLED"], "description": "Sharing mode." },
+        "authorizedViewerEmails": { "type": "array", "description": "Up to 25 emails allowed to watch PRIVATE shared links." },
+        "viewCount": { "type": "integer", "description": "Total stream views." },
+        "downloadCount": { "type": "integer", "description": "Total download/export count." },
+        "lastPositionMs": { "type": "integer", "description": "Last saved playback position in milliseconds." },
+        "status": { "type": "string", "enum": ["READY", "REMOVED", "FLAGGED"], "description": "Moderation and availability status." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["ownerId", "ownerName", "title", "description", "category", "videoUrl", "storagePath", "fileName", "mimeType", "resolutionLabel", "fileSizeBytes", "durationMs", "shareToken", "shareVisibility", "authorizedViewerEmails", "viewCount", "downloadCount", "lastPositionMs", "status", "createdAt", "updatedAt"]
+    },
+    "UploadSession": {
+      "title": "UploadSession",
+      "description": "Resumable and multipart upload session tracked across devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "movieId": { "type": "string", "description": "Target movie document ID." },
+        "fileName": { "type": "string", "description": "Source video filename." },
+        "title": { "type": "string", "description": "Movie title." },
+        "category": { "type": "string", "description": "Selected category." },
+        "mimeType": { "type": "string", "description": "Video MIME type." },
+        "totalBytes": { "type": "integer", "description": "Total file size in bytes." },
+        "uploadedBytes": { "type": "integer", "description": "Bytes uploaded so far." },
+        "chunkSizeBytes": { "type": "integer", "description": "Multipart chunk size in bytes." },
+        "completedParts": { "type": "integer", "description": "Completed multipart parts count." },
+        "totalParts": { "type": "integer", "description": "Total multipart parts count." },
+        "uploadState": { "type": "string", "enum": ["QUEUED", "UPLOADING", "PAUSED", "FAILED", "COMPLETED"], "description": "Current upload state." },
+        "resumableSessionUri": { "type": "string", "description": "Optional cloud resumable upload session URI." },
+        "storagePath": { "type": "string", "description": "Target cloud storage object path." },
+        "deviceName": { "type": "string", "description": "Originating device model." },
+        "errorMessage": { "type": "string", "description": "Optional failure reason." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "movieId", "fileName", "title", "category", "mimeType", "totalBytes", "uploadedBytes", "chunkSizeBytes", "completedParts", "totalParts", "uploadState", "storagePath", "deviceName", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Bilingual movie library category managed by admins.",
+      "type": "object",
+      "properties": {
+        "nameEn": { "type": "string", "description": "English category name." },
+        "nameHi": { "type": "string", "description": "Hindi category name." },
+        "sortOrder": { "type": "integer", "description": "Display sort index." },
+        "createdBy": { "type": "string", "description": "Admin UID who created the category." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["nameEn", "nameHi", "sortOrder", "createdBy", "createdAt", "updatedAt"]
+    },
+    "CopyrightReport": {
+      "title": "CopyrightReport",
+      "description": "Copyright infringement or policy violation report for Play compliance.",
+      "type": "object",
+      "properties": {
+        "movieId": { "type": "string", "description": "Reported movie document ID." },
+        "movieTitle": { "type": "string", "description": "Reported movie title." },
+        "movieOwnerId": { "type": "string", "description": "Reported movie owner UID." },
+        "reporterId": { "type": "string", "description": "Reporting user UID." },
+        "reporterEmail": { "type": "string", "description": "Reporting user email." },
+        "reason": { "type": "string", "enum": ["COPYRIGHT_INFRINGEMENT", "UNAUTHORIZED_DISTRIBUTION", "INAPPROPRIATE_CONTENT", "OTHER"], "description": "Report category." },
+        "details": { "type": "string", "description": "Detailed rights/ownership claim." },
+        "rightsHolderName": { "type": "string", "description": "Claimant full name or organization." },
+        "status": { "type": "string", "enum": ["OPEN", "UNDER_REVIEW", "REMOVED", "DISMISSED"], "description": "Moderation status." },
+        "resolutionNote": { "type": "string", "description": "Optional admin resolution note." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["movieId", "movieTitle", "movieOwnerId", "reporterId", "reporterEmail", "reason", "details", "rightsHolderName", "status", "createdAt", "updatedAt"]
+    },
+    "SystemConfig": {
+      "title": "SystemConfig",
+      "description": "Global cloud storage quota and CDN configuration controlled by admins.",
+      "type": "object",
+      "properties": {
+        "defaultQuotaBytes": { "type": "integer", "description": "Default user cloud storage capacity in bytes." },
+        "cdnBaseUrl": { "type": "string", "description": "Optional CDN base URL for edge video delivery." },
+        "customUploadEndpoint": { "type": "string", "description": "Optional custom S3/R2 resumable multipart upload endpoint." },
+        "maxUploadFileBytes": { "type": "integer", "description": "Maximum single video upload size in bytes." },
+        "totalUploadsCount": { "type": "integer", "description": "Platform-wide upload counter." },
+        "totalDownloadsCount": { "type": "integer", "description": "Platform-wide download/stream counter." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["defaultQuotaBytes", "cdnBaseUrl", "customUploadEndpoint", "maxUploadFileBytes", "totalUploadsCount", "totalDownloadsCount", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles and 24GB cloud storage quotas."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Trusted admin role registry."
+    },
+    "/movies/{movieId}": {
+      "schema": { "$ref": "#/entities/Movie" },
+      "description": "Cloud movie metadata, playback URLs, and sharing permissions."
+    },
+    "/users/{userId}/upload_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/UploadSession" },
+      "description": "Per-user resumable multipart upload sessions across devices."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Bilingual movie library categories."
+    },
+    "/copyright_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/CopyrightReport" },
+      "description": "Copyright infringement and content removal reports."
+    },
+    "/system_config/{configId}": {
+      "schema": { "$ref": "#/entities/SystemConfig" },
+      "description": "Global storage capacity and CDN endpoint configuration."
+    }
+  }
+}

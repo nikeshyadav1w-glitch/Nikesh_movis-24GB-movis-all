@@ -1,0 +1,355 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn() &&
+             ('email_verified' in request.auth.token) &&
+             request.auth.token.email_verified == true &&
+             ('email' in request.auth.token) &&
+             request.auth.token.email == 'hsishdjsishd@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.role in ['USER', 'ADMIN'] &&
+             data.storageQuotaBytes is int && data.storageQuotaBytes >= 1073741824 && data.storageQuotaBytes <= 1099511627776 &&
+             data.usedStorageBytes is int && data.usedStorageBytes >= 0 && data.usedStorageBytes <= 1099511627776 &&
+             data.preferredLanguage in ['en', 'hi'] &&
+             data.uploadCount is int && data.uploadCount >= 0 &&
+             data.downloadCount is int && data.downloadCount >= 0 &&
+             data.suspended is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAdminGrant(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+             data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidMovie(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.description is string && data.description.size() <= 1000 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.videoUrl is string && data.videoUrl.size() >= 1 && data.videoUrl.size() <= 1000 &&
+             data.storagePath is string && data.storagePath.size() >= 1 && data.storagePath.size() <= 400 &&
+             data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200 &&
+             data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 80 &&
+             data.resolutionLabel is string && data.resolutionLabel.size() >= 1 && data.resolutionLabel.size() <= 20 &&
+             data.fileSizeBytes is int && data.fileSizeBytes > 0 &&
+             data.durationMs is int && data.durationMs >= 0 &&
+             (!('thumbnailUrl' in data) || data.thumbnailUrl == null || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 1000)) &&
+             (!('subtitleUrl' in data) || data.subtitleUrl == null || (data.subtitleUrl is string && data.subtitleUrl.size() <= 1000)) &&
+             (!('subtitleLanguage' in data) || data.subtitleLanguage == null || (data.subtitleLanguage is string && data.subtitleLanguage.size() <= 40)) &&
+             data.shareToken is string && data.shareToken.size() >= 8 && data.shareToken.size() <= 64 && data.shareToken.matches('^[a-zA-Z0-9_\\-]+$') &&
+             data.shareVisibility in ['PRIVATE', 'PUBLIC', 'DISABLED'] &&
+             data.authorizedViewerEmails is list && data.authorizedViewerEmails.size() <= 25 &&
+             (data.authorizedViewerEmails.size() == 0 || data.authorizedViewerEmails[0] is string) &&
+             data.viewCount is int && data.viewCount >= 0 &&
+             data.downloadCount is int && data.downloadCount >= 0 &&
+             data.lastPositionMs is int && data.lastPositionMs >= 0 &&
+             data.status in ['READY', 'REMOVED', 'FLAGGED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUploadSession(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.movieId is string && data.movieId.size() >= 1 && data.movieId.size() <= 128 &&
+             data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 80 &&
+             data.totalBytes is int && data.totalBytes > 0 &&
+             data.uploadedBytes is int && data.uploadedBytes >= 0 && data.uploadedBytes <= data.totalBytes &&
+             data.chunkSizeBytes is int && data.chunkSizeBytes > 0 &&
+             data.completedParts is int && data.completedParts >= 0 &&
+             data.totalParts is int && data.totalParts >= 1 &&
+             data.uploadState in ['QUEUED', 'UPLOADING', 'PAUSED', 'FAILED', 'COMPLETED'] &&
+             (!('resumableSessionUri' in data) || data.resumableSessionUri == null || (data.resumableSessionUri is string && data.resumableSessionUri.size() <= 2000)) &&
+             data.storagePath is string && data.storagePath.size() >= 1 && data.storagePath.size() <= 400 &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 80 &&
+             (!('errorMessage' in data) || data.errorMessage == null || (data.errorMessage is string && data.errorMessage.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCategory(data) {
+      return data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 50 &&
+             data.nameHi is string && data.nameHi.size() >= 1 && data.nameHi.size() <= 50 &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCopyrightReport(data) {
+      return data.movieId is string && data.movieId.size() >= 1 && data.movieId.size() <= 128 &&
+             data.movieTitle is string && data.movieTitle.size() >= 1 && data.movieTitle.size() <= 120 &&
+             data.movieOwnerId is string && data.movieOwnerId.size() >= 1 && data.movieOwnerId.size() <= 128 &&
+             data.reporterId is string && data.reporterId.size() >= 1 && data.reporterId.size() <= 128 &&
+             data.reporterEmail is string && data.reporterEmail.size() >= 3 && data.reporterEmail.size() <= 150 &&
+             data.reason in ['COPYRIGHT_INFRINGEMENT', 'UNAUTHORIZED_DISTRIBUTION', 'INAPPROPRIATE_CONTENT', 'OTHER'] &&
+             data.details is string && data.details.size() >= 10 && data.details.size() <= 1000 &&
+             data.rightsHolderName is string && data.rightsHolderName.size() >= 2 && data.rightsHolderName.size() <= 120 &&
+             data.status in ['OPEN', 'UNDER_REVIEW', 'REMOVED', 'DISMISSED'] &&
+             (!('resolutionNote' in data) || data.resolutionNote == null || (data.resolutionNote is string && data.resolutionNote.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSystemConfig(data) {
+      return data.defaultQuotaBytes is int && data.defaultQuotaBytes >= 1073741824 && data.defaultQuotaBytes <= 1099511627776 &&
+             data.cdnBaseUrl is string && data.cdnBaseUrl.size() <= 300 &&
+             data.customUploadEndpoint is string && data.customUploadEndpoint.size() <= 300 &&
+             data.maxUploadFileBytes is int && data.maxUploadFileBytes > 0 &&
+             data.totalUploadsCount is int && data.totalUploadsCount >= 0 &&
+             data.totalDownloadsCount is int && data.totalDownloadsCount >= 0 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrapAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'role', 'storageQuotaBytes', 'usedStorageBytes', 'preferredLanguage', 'uploadCount', 'downloadCount', 'suspended', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'role', 'storageQuotaBytes', 'usedStorageBytes', 'preferredLanguage', 'uploadCount', 'downloadCount', 'suspended', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming()) &&
+                       (incoming().role == 'USER' || (incoming().role == 'ADMIN' && isBootstrapAdmin())) &&
+                       incoming().storageQuotaBytes == 25769803776 &&
+                       incoming().usedStorageBytes == 0 &&
+                       incoming().uploadCount == 0 &&
+                       incoming().downloadCount == 0 &&
+                       incoming().suspended == false;
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'role', 'storageQuotaBytes', 'usedStorageBytes', 'preferredLanguage', 'uploadCount', 'downloadCount', 'suspended', 'updatedAt'])) ||
+                         (isOwner(userId) &&
+                          incoming().role == existing().role &&
+                          incoming().storageQuotaBytes == existing().storageQuotaBytes &&
+                          incoming().suspended == existing().suspended &&
+                          incoming().usedStorageBytes <= existing().storageQuotaBytes &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'preferredLanguage', 'usedStorageBytes', 'uploadCount', 'downloadCount', 'updatedAt']))
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Resumable multipart upload sessions scoped to user
+      match /upload_sessions/{sessionId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(sessionId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isBootstrapAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(sessionId) &&
+                         isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'movieId', 'fileName', 'title', 'category', 'mimeType', 'totalBytes', 'uploadedBytes', 'chunkSizeBytes', 'completedParts', 'totalParts', 'uploadState', 'storagePath', 'deviceName', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'movieId', 'fileName', 'title', 'category', 'mimeType', 'totalBytes', 'uploadedBytes', 'chunkSizeBytes', 'completedParts', 'totalParts', 'uploadState', 'resumableSessionUri', 'storagePath', 'deviceName', 'errorMessage', 'createdAt', 'updatedAt']) &&
+                         isValidUploadSession(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(sessionId) &&
+                         isOwner(userId) &&
+                         isValidUploadSession(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().movieId == existing().movieId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['uploadedBytes', 'completedParts', 'uploadState', 'resumableSessionUri', 'errorMessage', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(sessionId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isBootstrapAdmin();
+      allow create: if isAdmin() &&
+                       isValidId(adminId) &&
+                       incoming().keys().hasAll(['userId', 'email', 'grantedBy', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'grantedBy', 'createdAt']) &&
+                       incoming().userId == adminId &&
+                       isValidAdminGrant(incoming());
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+
+    match /movies/{movieId} {
+      allow get: if isSignedIn() && isValidId(movieId) && (
+        existing().ownerId == request.auth.uid ||
+        isAdmin() ||
+        (existing().status == 'READY' && existing().shareVisibility == 'PUBLIC') ||
+        (existing().status == 'READY' &&
+         existing().shareVisibility == 'PRIVATE' &&
+         request.auth.token.email_verified == true &&
+         request.auth.token.email in existing().authorizedViewerEmails)
+      );
+
+      allow list: if isSignedIn() && (
+        existing().ownerId == request.auth.uid ||
+        isBootstrapAdmin() ||
+        (existing().status == 'READY' && existing().shareVisibility == 'PUBLIC') ||
+        (existing().status == 'READY' &&
+         existing().shareVisibility == 'PRIVATE' &&
+         request.auth.token.email_verified == true &&
+         request.auth.token.email in existing().authorizedViewerEmails)
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(movieId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll(['ownerId', 'ownerName', 'title', 'description', 'category', 'videoUrl', 'storagePath', 'fileName', 'mimeType', 'resolutionLabel', 'fileSizeBytes', 'durationMs', 'shareToken', 'shareVisibility', 'authorizedViewerEmails', 'viewCount', 'downloadCount', 'lastPositionMs', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'ownerName', 'title', 'description', 'category', 'videoUrl', 'storagePath', 'fileName', 'mimeType', 'resolutionLabel', 'fileSizeBytes', 'durationMs', 'thumbnailUrl', 'subtitleUrl', 'subtitleLanguage', 'shareToken', 'shareVisibility', 'authorizedViewerEmails', 'viewCount', 'downloadCount', 'lastPositionMs', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().status == 'READY' &&
+                       incoming().viewCount == 0 &&
+                       incoming().downloadCount == 0 &&
+                       isValidMovie(incoming()) &&
+                       exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                       get(/databases/$(database)/documents/users/$(request.auth.uid)).data.suspended == false;
+
+      allow update: if isSignedIn() &&
+                       isValidId(movieId) &&
+                       isValidMovie(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Admin moderation or sharing override
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'shareVisibility', 'authorizedViewerEmails', 'status', 'subtitleUrl', 'subtitleLanguage', 'thumbnailUrl', 'updatedAt'])) ||
+                         // Owner edit metadata, playback position, or sharing controls (only while not REMOVED)
+                         (existing().ownerId == request.auth.uid &&
+                          existing().status != 'REMOVED' &&
+                          incoming().status == existing().status &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'thumbnailUrl', 'subtitleUrl', 'subtitleLanguage', 'shareVisibility', 'authorizedViewerEmails', 'shareToken', 'lastPositionMs', 'viewCount', 'downloadCount', 'updatedAt'])) ||
+                         // Authorized viewer playback viewCount / downloadCount increment
+                         ((existing().status == 'READY' &&
+                           (existing().shareVisibility == 'PUBLIC' ||
+                            (existing().shareVisibility == 'PRIVATE' &&
+                             request.auth.token.email_verified == true &&
+                             request.auth.token.email in existing().authorizedViewerEmails))) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['viewCount', 'downloadCount', 'updatedAt']) &&
+                          incoming().viewCount >= existing().viewCount &&
+                          incoming().downloadCount >= existing().downloadCount)
+                       );
+
+      allow delete: if isSignedIn() && isValidId(movieId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isSignedIn() && isValidId(categoryId);
+      allow list: if isSignedIn() && existing().sortOrder >= 0;
+
+      allow create: if isAdmin() &&
+                       isValidId(categoryId) &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().keys().hasAll(['nameEn', 'nameHi', 'sortOrder', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['nameEn', 'nameHi', 'sortOrder', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       isValidCategory(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(categoryId) &&
+                       isValidCategory(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['nameEn', 'nameHi', 'sortOrder', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    match /copyright_reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (existing().reporterId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().reporterId == request.auth.uid || isBootstrapAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().reporterId == request.auth.uid &&
+                       incoming().keys().hasAll(['movieId', 'movieTitle', 'movieOwnerId', 'reporterId', 'reporterEmail', 'reason', 'details', 'rightsHolderName', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['movieId', 'movieTitle', 'movieOwnerId', 'reporterId', 'reporterEmail', 'reason', 'details', 'rightsHolderName', 'status', 'resolutionNote', 'createdAt', 'updatedAt']) &&
+                       incoming().status == 'OPEN' &&
+                       isValidCopyrightReport(incoming()) &&
+                       exists(/databases/$(database)/documents/movies/$(incoming().movieId));
+
+      allow update: if isAdmin() &&
+                       isValidId(reportId) &&
+                       isValidCopyrightReport(incoming()) &&
+                       incoming().reporterId == existing().reporterId &&
+                       incoming().movieId == existing().movieId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionNote', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    match /system_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if false;
+
+      allow create: if isAdmin() &&
+                       isValidId(configId) &&
+                       incoming().keys().hasAll(['defaultQuotaBytes', 'cdnBaseUrl', 'customUploadEndpoint', 'maxUploadFileBytes', 'totalUploadsCount', 'totalDownloadsCount', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['defaultQuotaBytes', 'cdnBaseUrl', 'customUploadEndpoint', 'maxUploadFileBytes', 'totalUploadsCount', 'totalDownloadsCount', 'updatedAt']) &&
+                       isValidSystemConfig(incoming());
+
+      allow update: if isSignedIn() && isValidId(configId) && isValidSystemConfig(incoming()) && (
+        (isAdmin() &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['defaultQuotaBytes', 'cdnBaseUrl', 'customUploadEndpoint', 'maxUploadFileBytes', 'totalUploadsCount', 'totalDownloadsCount', 'updatedAt'])) ||
+        (incoming().diff(existing()).affectedKeys().hasOnly(['totalUploadsCount', 'totalDownloadsCount', 'updatedAt']) &&
+         incoming().totalUploadsCount >= existing().totalUploadsCount &&
+         incoming().totalDownloadsCount >= existing().totalDownloadsCount)
+      );
+
+      allow delete: if false;
+    }
+  }
+}

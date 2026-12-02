@@ -1,0 +1,6 @@
+{
+  "name": "24GB",
+  "description": "Cloud movie vault with 24GB storage, resumable video uploads, online HD streaming, sharing links, and admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

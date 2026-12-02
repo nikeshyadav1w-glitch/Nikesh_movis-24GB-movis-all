@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">24GB</string>
+    <string name="tagline">व्यक्तिगत क्लाउड सिनेमा वॉल्ट</string>
+    <string name="sign_in_google">Google से साइन इन करें</string>
+    <string name="nav_library">लाइब्रेरी</string>
+    <string name="nav_upload">अपलोड</string>
+    <string name="nav_shared">शेयर्ड</string>
+    <string name="nav_admin">एडमिन</string>
+    <string name="nav_settings">खाता</string>
+</resources>

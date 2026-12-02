@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">24GB</string>
+    <string name="tagline">Personal Cloud Cinema Vault</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="nav_library">Library</string>
+    <string name="nav_upload">Upload</string>
+    <string name="nav_shared">Shared</string>
+    <string name="nav_admin">Admin</string>
+    <string name="nav_settings">Account</string>
+</resources>
